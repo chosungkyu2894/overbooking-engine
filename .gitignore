@@ -1,0 +1,30 @@
+# OS
+.DS_Store
+Thumbs.db
+
+# IntelliJ
+.idea/
+*.iml
+out/
+
+# Gradle / Maven (backend)
+.gradle/
+build/
+target/
+!gradle/wrapper/gradle-wrapper.jar
+
+# Spring 로컬 설정 / 비밀값
+.env
+*.env.local
+application-local.yml
+application-local.properties
+
+# Logs
+*.log
+logs/
+
+# Frontend
+node_modules/
+dist/
+.next/
+coverage/

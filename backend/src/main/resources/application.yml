@@ -1,0 +1,36 @@
+spring:
+  application:
+    name: overbooking-engine
+
+  # infra/docker-compose.yml 의 ob-mysql
+  datasource:
+    url: jdbc:mysql://localhost:3306/overbooking?serverTimezone=Asia/Seoul&characterEncoding=UTF-8
+    username: ${DB_USERNAME:root}
+    password: ${DB_PASSWORD:root1234}
+
+  jpa:
+    hibernate:
+      ddl-auto: update   # 개발용. 운영 전에 Flyway 등 마이그레이션으로 교체
+    open-in-view: false
+    properties:
+      hibernate:
+        format_sql: true
+
+  # infra/docker-compose.yml 의 ob-redis
+  data:
+    redis:
+      host: localhost
+      port: 6379
+
+  # infra/docker-compose.yml 의 ob-kafka
+  kafka:
+    bootstrap-servers: localhost:9092
+    consumer:
+      group-id: overbooking-engine
+      auto-offset-reset: earliest
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
