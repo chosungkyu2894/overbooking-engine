@@ -28,3 +28,7 @@ node_modules/
 dist/
 .next/
 coverage/
+
+# 개인 메모·작업 메모 (저장소에 올리지 않음)
+notes/
+CLAUDE.md
