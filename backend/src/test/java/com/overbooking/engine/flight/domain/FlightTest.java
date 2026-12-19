@@ -1,4 +1,4 @@
-package com.overbooking.engine.flight;
+package com.overbooking.engine.flight.domain;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
