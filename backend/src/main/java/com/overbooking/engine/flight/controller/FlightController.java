@@ -1,5 +1,8 @@
-package com.overbooking.engine.flight;
+package com.overbooking.engine.flight.controller;
 
+import com.overbooking.engine.flight.dto.FlightCreateRequest;
+import com.overbooking.engine.flight.dto.FlightResponse;
+import com.overbooking.engine.flight.service.FlightService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;

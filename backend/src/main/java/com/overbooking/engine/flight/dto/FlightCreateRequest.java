@@ -1,5 +1,6 @@
-package com.overbooking.engine.flight;
+package com.overbooking.engine.flight.dto;
 
+import com.overbooking.engine.flight.domain.Flight;
 import jakarta.validation.constraints.*;
 
 import java.time.LocalDateTime;

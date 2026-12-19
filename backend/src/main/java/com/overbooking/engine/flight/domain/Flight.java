@@ -1,4 +1,4 @@
-package com.overbooking.engine.flight;
+package com.overbooking.engine.flight.domain;
 
 import jakarta.persistence.*;
 import lombok.AccessLevel;

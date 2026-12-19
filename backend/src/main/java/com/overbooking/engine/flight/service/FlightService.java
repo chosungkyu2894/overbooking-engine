@@ -1,7 +1,11 @@
-package com.overbooking.engine.flight;
+package com.overbooking.engine.flight.service;
 
 import com.overbooking.engine.common.error.BusinessException;
 import com.overbooking.engine.common.error.ErrorCode;
+import com.overbooking.engine.flight.domain.Flight;
+import com.overbooking.engine.flight.dto.FlightCreateRequest;
+import com.overbooking.engine.flight.dto.FlightResponse;
+import com.overbooking.engine.flight.repository.FlightRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;

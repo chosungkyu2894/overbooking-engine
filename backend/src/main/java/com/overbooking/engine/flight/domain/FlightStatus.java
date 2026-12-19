@@ -1,4 +1,4 @@
-package com.overbooking.engine.flight;
+package com.overbooking.engine.flight.domain;
 
 public enum FlightStatus {
     SCHEDULED,        // 판매 중
