@@ -24,7 +24,9 @@ public class GlobalExceptionHandler {
         List<ErrorResponse.FieldError> errors = e.getBindingResult().getFieldErrors().stream()
                 .map(fieldError -> new ErrorResponse.FieldError(
                         fieldError.getField(),
-                        fieldError.getDefaultMessage()))
+                        fieldError.isBindingFailure()
+                                ? "형식이 올바르지 않습니다."
+                                : fieldError.getDefaultMessage()))
                 .toList();
         return ResponseEntity
                 .badRequest()

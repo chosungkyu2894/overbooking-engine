@@ -5,10 +5,14 @@ import com.overbooking.engine.common.error.ErrorCode;
 import com.overbooking.engine.flight.domain.Flight;
 import com.overbooking.engine.flight.dto.FlightCreateRequest;
 import com.overbooking.engine.flight.dto.FlightResponse;
+import com.overbooking.engine.flight.dto.FlightSearchRequest;
 import com.overbooking.engine.flight.repository.FlightRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDateTime;
+import java.util.List;
 
 @Service
 @RequiredArgsConstructor
@@ -30,5 +34,13 @@ public class FlightService {
         Flight flight = flightRepository.findById(id)
                 .orElseThrow(() -> new BusinessException(ErrorCode.FLIGHT_NOT_FOUND));
         return FlightResponse.from(flight);
+    }
+
+    public List<FlightResponse> search(FlightSearchRequest request) {
+        LocalDateTime from = request.date().atStartOfDay();
+        LocalDateTime to = from.plusDays(1);
+        return flightRepository.search(request.origin(), request.destination(), from, to).stream()
+                .map(FlightResponse::from)
+                .toList();
     }
 }

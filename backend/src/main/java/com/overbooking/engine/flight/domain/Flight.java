@@ -15,6 +15,10 @@ import java.time.LocalDateTime;
         uniqueConstraints = @UniqueConstraint(
                 name = "uk_flights_flight_number_departure_at",
                 columnNames = {"flight_number", "departure_at"}
+        ),
+        indexes = @Index(
+                name = "idx_flights_origin_destination_departure_at",
+                columnList = "origin, destination, departure_at"
         )
 )
 @Getter
