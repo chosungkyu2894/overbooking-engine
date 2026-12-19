@@ -1,7 +1,5 @@
-package com.overbooking.engine.flight;
+package com.overbooking.engine.flight.domain;
 
-import com.overbooking.engine.flight.domain.Flight;
-import com.overbooking.engine.flight.domain.FlightStatus;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
