@@ -10,7 +10,7 @@ spring:
 
   jpa:
     hibernate:
-      ddl-auto: update   # 개발용. 운영 전에 Flyway 등 마이그레이션으로 교체
+      ddl-auto: validate   # 스키마는 Flyway(db/migration)가 만들고, Hibernate는 엔티티와 맞는지만 검사
     open-in-view: false
     properties:
       hibernate:
