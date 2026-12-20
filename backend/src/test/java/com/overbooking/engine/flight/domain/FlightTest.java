@@ -1,5 +1,7 @@
 package com.overbooking.engine.flight.domain;
 
+import com.overbooking.engine.common.error.BusinessException;
+import com.overbooking.engine.common.error.ErrorCode;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -53,5 +55,51 @@ class FlightTest {
         assertThatThrownBy(() -> new Flight("KE1201", "ICN", "CJU", DEPARTURE, DEPARTURE, 180))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("도착");
+    }
+
+    @Test
+    @DisplayName("예약을 받으면 예약 수가 1 늘어난다")
+    void reserve() {
+        Flight flight = new Flight("KE1201", "ICN", "CJU", DEPARTURE, ARRIVAL, 180);
+
+        flight.reserve();
+
+        assertThat(flight.getReservedCount()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("판매 한도까지만 예약을 받고, 그 이상은 SOLD_OUT 예외가 난다")
+    void reserveUntilLimit() {
+        Flight flight = new Flight("KE1201", "ICN", "CJU", DEPARTURE, ARRIVAL, 10); // 한도 11
+
+        for (int i = 0; i < 11; i++) {
+            flight.reserve();
+        }
+
+        assertThat(flight.getReservedCount()).isEqualTo(11);
+        assertThatThrownBy(flight::reserve)
+                .isInstanceOf(BusinessException.class)
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.SOLD_OUT);
+        assertThat(flight.getReservedCount()).isEqualTo(11);
+    }
+
+    @Test
+    @DisplayName("예약이 취소되면 예약 수가 1 줄어든다")
+    void cancelReservation() {
+        Flight flight = new Flight("KE1201", "ICN", "CJU", DEPARTURE, ARRIVAL, 180);
+        flight.reserve();
+
+        flight.cancelReservation();
+
+        assertThat(flight.getReservedCount()).isZero();
+    }
+
+    @Test
+    @DisplayName("예약 수가 0인데 취소하면 IllegalStateException이 난다")
+    void cancelReservationWhenZero() {
+        Flight flight = new Flight("KE1201", "ICN", "CJU", DEPARTURE, ARRIVAL, 180);
+
+        assertThatThrownBy(flight::cancelReservation)
+                .isInstanceOf(IllegalStateException.class);
     }
 }
