@@ -50,7 +50,7 @@ public class ReservationService {
         }
 
         // 2. 항공편 조회
-        Flight flight = flightRepository.findById(flightId)
+        Flight flight = flightRepository.findByIdForUpdate(flightId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.FLIGHT_NOT_FOUND));
 
         // 3. 1인 1편 1예약
