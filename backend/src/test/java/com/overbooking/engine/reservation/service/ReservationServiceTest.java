@@ -35,7 +35,7 @@ class ReservationServiceTest {
     private static final LocalDateTime DEPARTURE = LocalDateTime.of(2027, 1, 10, 9, 0);
 
     @Autowired
-    ReservationService reservationService;
+    ReservationFacade reservationFacade;
 
     @Autowired
     FlightRepository flightRepository;
@@ -67,7 +67,7 @@ class ReservationServiceTest {
     @DisplayName("예약하면 CONFIRMED 예약이 생기고 항공편 예약 수가 1 늘어난다")
     void reserve() {
         ReservationResponse response =
-                reservationService.reserve("key-1", new ReservationCreateRequest(1L, flight.getId()));
+                reservationFacade.reserve("key-1", new ReservationCreateRequest(1L, flight.getId()));
 
         assertThat(response.status()).isEqualTo(ReservationStatus.CONFIRMED);
         assertThat(reservationRepository.count()).isEqualTo(1);
@@ -79,8 +79,8 @@ class ReservationServiceTest {
     void reserveWithSameIdempotencyKey() {
         ReservationCreateRequest request = new ReservationCreateRequest(1L, flight.getId());
 
-        ReservationResponse first = reservationService.reserve("key-1", request);
-        ReservationResponse retry = reservationService.reserve("key-1", request);
+        ReservationResponse first = reservationFacade.reserve("key-1", request);
+        ReservationResponse retry = reservationFacade.reserve("key-1", request);
 
         assertThat(retry.id()).isEqualTo(first.id());
         assertThat(reservationRepository.count()).isEqualTo(1);
@@ -90,10 +90,10 @@ class ReservationServiceTest {
     @Test
     @DisplayName("같은 항공편을 다른 키로 또 예약하면 DUPLICATE_RESERVATION")
     void reserveDuplicate() {
-        reservationService.reserve("key-1", new ReservationCreateRequest(1L, flight.getId()));
+        reservationFacade.reserve("key-1", new ReservationCreateRequest(1L, flight.getId()));
 
         assertThatThrownBy(() ->
-                reservationService.reserve("key-2", new ReservationCreateRequest(1L, flight.getId())))
+                reservationFacade.reserve("key-2", new ReservationCreateRequest(1L, flight.getId())))
                 .isInstanceOf(BusinessException.class)
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.DUPLICATE_RESERVATION);
         assertThat(reservedCount()).isEqualTo(1);
@@ -103,7 +103,7 @@ class ReservationServiceTest {
     @DisplayName("없는 항공편이면 FLIGHT_NOT_FOUND")
     void reserveFlightNotFound() {
         assertThatThrownBy(() ->
-                reservationService.reserve("key-1", new ReservationCreateRequest(1L, 999_999L)))
+                reservationFacade.reserve("key-1", new ReservationCreateRequest(1L, 999_999L)))
                 .isInstanceOf(BusinessException.class)
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.FLIGHT_NOT_FOUND);
     }
@@ -112,11 +112,11 @@ class ReservationServiceTest {
     @DisplayName("판매 한도(11)까지 팔고 나면 SOLD_OUT, 예약 행도 더 생기지 않는다")
     void reserveUntilSoldOut() {
         for (long userId = 1; userId <= 11; userId++) {
-            reservationService.reserve("key-" + userId, new ReservationCreateRequest(userId, flight.getId()));
+            reservationFacade.reserve("key-" + userId, new ReservationCreateRequest(userId, flight.getId()));
         }
 
         assertThatThrownBy(() ->
-                reservationService.reserve("key-12", new ReservationCreateRequest(12L, flight.getId())))
+                reservationFacade.reserve("key-12", new ReservationCreateRequest(12L, flight.getId())))
                 .isInstanceOf(BusinessException.class)
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.SOLD_OUT);
         assertThat(reservedCount()).isEqualTo(11);
@@ -127,9 +127,9 @@ class ReservationServiceTest {
     @DisplayName("취소하면 CANCELLED 가 되고 항공편 예약 수가 1 줄어든다")
     void cancel() {
         ReservationResponse reserved =
-                reservationService.reserve("key-1", new ReservationCreateRequest(1L, flight.getId()));
+                reservationFacade.reserve("key-1", new ReservationCreateRequest(1L, flight.getId()));
 
-        ReservationResponse cancelled = reservationService.cancel(reserved.id(), 1L);
+        ReservationResponse cancelled = reservationFacade.cancel(reserved.id(), 1L);
 
         assertThat(cancelled.status()).isEqualTo(ReservationStatus.CANCELLED);
         assertThat(cancelled.cancelledAt()).isNotNull();
@@ -140,9 +140,9 @@ class ReservationServiceTest {
     @DisplayName("다른 사용자의 예약을 취소하면 RESERVATION_NOT_FOUND, 예약 수는 그대로")
     void cancelOthersReservation() {
         ReservationResponse reserved =
-                reservationService.reserve("key-1", new ReservationCreateRequest(1L, flight.getId()));
+                reservationFacade.reserve("key-1", new ReservationCreateRequest(1L, flight.getId()));
 
-        assertThatThrownBy(() -> reservationService.cancel(reserved.id(), 2L))
+        assertThatThrownBy(() -> reservationFacade.cancel(reserved.id(), 2L))
                 .isInstanceOf(BusinessException.class)
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.RESERVATION_NOT_FOUND);
         assertThat(reservedCount()).isEqualTo(1);
@@ -152,10 +152,10 @@ class ReservationServiceTest {
     @DisplayName("이미 취소한 예약을 또 취소하면 CANNOT_CANCEL_RESERVATION, 예약 수는 더 줄지 않는다")
     void cancelTwice() {
         ReservationResponse reserved =
-                reservationService.reserve("key-1", new ReservationCreateRequest(1L, flight.getId()));
-        reservationService.cancel(reserved.id(), 1L);
+                reservationFacade.reserve("key-1", new ReservationCreateRequest(1L, flight.getId()));
+        reservationFacade.cancel(reserved.id(), 1L);
 
-        assertThatThrownBy(() -> reservationService.cancel(reserved.id(), 1L))
+        assertThatThrownBy(() -> reservationFacade.cancel(reserved.id(), 1L))
                 .isInstanceOf(BusinessException.class)
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.CANNOT_CANCEL_RESERVATION);
         assertThat(reservedCount()).isZero();
@@ -165,11 +165,11 @@ class ReservationServiceTest {
     @DisplayName("취소한 항공편은 다시 예약할 수 있다")
     void reserveAgainAfterCancel() {
         ReservationResponse first =
-                reservationService.reserve("key-1", new ReservationCreateRequest(1L, flight.getId()));
-        reservationService.cancel(first.id(), 1L);
+                reservationFacade.reserve("key-1", new ReservationCreateRequest(1L, flight.getId()));
+        reservationFacade.cancel(first.id(), 1L);
 
         ReservationResponse second =
-                reservationService.reserve("key-2", new ReservationCreateRequest(1L, flight.getId()));
+                reservationFacade.reserve("key-2", new ReservationCreateRequest(1L, flight.getId()));
 
         assertThat(second.id()).isNotEqualTo(first.id());
         assertThat(reservedCount()).isEqualTo(1);

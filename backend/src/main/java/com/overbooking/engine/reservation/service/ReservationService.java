@@ -31,27 +31,27 @@ public class ReservationService {
     /**
      * 예약한다.
      * 순서
-     * 1. 같은 (userId, idempotencyKey)로 이미 만든 예약이 있으면 새로 만들지 말고 그 예약을 그대로 돌려준다.
-     * 2. 항공편을 찾는다. 없으면 FLIGHT_NOT_FOUND
+     * 1. 항공편을 찾아 락을 건다. 없으면 FLIGHT_NOT_FOUND
+     * 2. 같은 (userId, idempotencyKey)로 이미 만든 예약이 있으면 새로 만들지 말고 그 예약을 그대로 돌려준다.
      * 3. 이 사용자가 이 항공편에 유효한 예약(ACTIVE_STATUSES)이 있으면 DUPLICATE_RESERVATION
      * 4. flight.reserve() 로 한도 검사 + 예약 수 증가
-     * 5. Reservation 을 만들어 저장하고 ReservationResponse 로 돌려준다.
+     * 5. Reservation 을 만들어 저장하고 ReserveResult 로 돌려준다.
      */
     @Transactional
-    public ReservationResponse reserve(String idempotencyKey, ReservationCreateRequest request) {
+    public ReserveResult reserve(String idempotencyKey, ReservationCreateRequest request) {
         Long userId = request.userId();
         Long flightId = request.flightId();
 
-        // 1. 같은 요청이 다시 온 경우: 새로 만들지 않고 처음 결과를 돌려준다.
+        // 1. 항공편 행에 락을 건다. 아래 조회가 앞선 예약의 커밋 결과를 볼 수 있도록 가장 먼저 한다.
+        Flight flight = flightRepository.findByIdForUpdate(flightId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.FLIGHT_NOT_FOUND));
+
+        // 2. 같은 요청이 다시 온 경우: 새로 만들지 않고 처음 결과를 돌려준다.
         Optional<Reservation> existing =
                 reservationRepository.findByUserIdAndIdempotencyKey(userId, idempotencyKey);
         if (existing.isPresent()) {
-            return ReservationResponse.from(existing.get());
+            return new ReserveResult(ReservationResponse.from(existing.get()), false);
         }
-
-        // 2. 항공편 조회
-        Flight flight = flightRepository.findByIdForUpdate(flightId)
-                .orElseThrow(() -> new BusinessException(ErrorCode.FLIGHT_NOT_FOUND));
 
         // 3. 1인 1편 1예약
         if (reservationRepository.existsByUserIdAndFlightIdAndStatusIn(userId, flightId, ACTIVE_STATUSES)) {
@@ -63,29 +63,33 @@ public class ReservationService {
 
         // 5. 저장
         Reservation reservation = reservationRepository.save(new Reservation(userId, flight, idempotencyKey));
-        return ReservationResponse.from(reservation);
+        return new ReserveResult(ReservationResponse.from(reservation), true);
     }
 
     /**
      * 예약을 취소한다.
      * 순서
-     * 1. 예약을 찾는다. 없거나 다른 사용자의 예약이면 RESERVATION_NOT_FOUND
-     * 2. reservation.cancel()
-     * 3. 항공편 예약 수를 하나 줄인다: reservation.getFlight().cancelReservation()
+     * 1. 예약을 찾아 락을 건다. 없거나 다른 사용자의 예약이면 RESERVATION_NOT_FOUND
+     * 2. 항공편을 찾아 락을 건다.
+     * 3. 예약을 취소하고 항공편 예약 수를 하나 줄인다.
      * 4. ReservationResponse 로 돌려준다.
      */
     @Transactional
     public ReservationResponse cancel(Long reservationId, Long userId) {
-        // 1. 없거나 남의 예약이면 똑같이 404 (남의 예약이 있는지조차 알려주지 않는다)
-        Reservation reservation = reservationRepository.findById(reservationId)
+        // 1. 예약 행에 락을 건다. 없거나 남의 예약이면 똑같이 404 (남의 예약이 있는지조차 알려주지 않는다)
+        Reservation reservation = reservationRepository.findByIdForUpdate(reservationId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.RESERVATION_NOT_FOUND));
         if (!reservation.isOwnedBy(userId)) {
             throw new BusinessException(ErrorCode.RESERVATION_NOT_FOUND);
         }
 
-        // 2~3. 예약 취소 + 항공편 예약 수 감소 (둘 다 변경 감지로 반영)
+        // 2. 항공편 행에 락을 건다. 동시에 들어온 예약과 예약 수를 덮어쓰지 않게 한다.
+        Flight flight = flightRepository.findByIdForUpdate(reservation.getFlight().getId())
+                .orElseThrow(() -> new BusinessException(ErrorCode.FLIGHT_NOT_FOUND));
+
+        // 3. 예약 취소 + 항공편 예약 수 감소 (둘 다 변경 감지로 반영)
         reservation.cancel();
-        reservation.getFlight().cancelReservation();
+        flight.cancelReservation();
 
         return ReservationResponse.from(reservation);
     }
