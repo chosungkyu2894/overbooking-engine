@@ -1,22 +1,43 @@
 # overbooking-engine
 
-항공편 좌석 예약 시스템입니다.
+항공편 좌석 예약 시스템입니다. 동시에 예약 요청이 몰려도 판매 한도를 넘지 않도록 하는 데 중점을 두었습니다.
 
-- 동시에 예약 요청이 몰려도 판매 한도를 넘지 않도록 제어합니다.
-- 노선별 노쇼율을 바탕으로 정원보다 조금 더 판매합니다(오버부킹).
-- 체크인 마감 후 탑승 인원이 정원을 넘으면 대체 항공편으로 자동 재배정합니다.
+## 주요 기능
+
+- 항공편 등록, 조회, 검색
+- 좌석 예약, 취소, 내 예약 조회
+- 정원의 110%까지 판매하고, 한도를 넘는 예약은 거절
+- 같은 요청이 다시 와도 예약은 한 번만 생성 (멱등성 키)
+
+## 동시성 제어
+
+- Redis 카운터로 매진된 요청을 먼저 거절하고, 최종 확인은 DB 비관적 락으로 합니다.
+- Redis가 응답하지 않으면 DB 락만으로 예약을 처리합니다.
+
+개발하면서 해결한 문제
+
+| 문제 | 해결 |
+|---|---|
+| 동시 예약 시 데드락과 예약 수 불일치 | 항공편을 처음 읽을 때 배타 락 획득 |
+| 같은 사용자의 동시 요청이 중복 예약됨 | 스냅샷이 만들어지기 전에 락을 먼저 획득 |
+| 예약과 취소가 겹치면 예약 수가 틀어짐 | 취소에도 같은 항공편 락 적용 |
 
 ## 기술 스택
 
-- Backend: Java 21, Spring Boot, Spring Data JPA, Spring Security
-- Frontend: React, TypeScript, Vite
-- Infra: MySQL 8.4, Redis 7, Kafka 3.8, Docker Compose
+- Java 21, Spring Boot 4, Spring Data JPA
+- MySQL 8.4, Redis 7.4, Flyway
+- JUnit 5, Testcontainers, GitHub Actions
+
+## 예정
+
+- 노선별 노쇼율을 반영한 판매 한도 계산
+- 정원 초과 시 대체 항공편으로 자동 재배정 (Kafka)
+- 예약 화면 (React)
 
 ## 구조
 
 ```
 backend/    Spring Boot API 서버
-frontend/   React 앱
 infra/      로컬 개발용 docker-compose
 docs/       ERD 등 설계 문서
 ```
@@ -34,4 +55,5 @@ cd backend
 ./gradlew bootRun
 ```
 
-헬스 체크: http://localhost:8080/actuator/health
+- 헬스 체크: http://localhost:8080/actuator/health
+- API 문서: http://localhost:8080/swagger-ui.html
